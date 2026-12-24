@@ -70,6 +70,10 @@ export default defineConfig({
 		rules: {
 			// Mocks here only record calls; the bus already types their arguments.
 			"vitest/require-mock-type-parameters": "off",
+			"vitest/no-standalone-expect": [
+				"error",
+				{ additionalTestBlockFunctions: ["it.effect", "it.live"] },
+			],
 			"vitest/expect-expect": ["error", { assertFunctionNames: ["expect", "expectTypeOf"] }],
 		},
 		options: {
