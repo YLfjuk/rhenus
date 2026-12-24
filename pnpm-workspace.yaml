@@ -1,0 +1,21 @@
+packages:
+    - packages/*
+
+# Shared dependency versions. Reference them with "catalog:" in package.json.
+catalog:
+    "@arethetypeswrong/core": 0.18.5
+    "@changesets/cli": 3.2.0
+    publint: 0.3.25
+    turbo: 2.11.17
+    typescript: 7.1.2
+    vite-plus: 1.11.1
+
+overrides:
+    vite@*: npm:@voidzero-dev/vite-plus-core@8.4.4001
+    vitest@*: 5.1.2
+
+# Vite+ replaces vite with @voidzero-dev/vite-plus-core, whose version does not
+# match the vite peer range declared by vitest and @vitest/mocker.
+peerDependencyRules:
+    allowedVersions:
+        vite: 8.4.4001
