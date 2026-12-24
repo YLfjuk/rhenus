@@ -1,0 +1,105 @@
+{
+	"name": "rhenus",
+	"version": "0.0.0",
+	"private": true,
+	"description": "Typed event buses that split, layer, and cancel.",
+	"keywords": [
+		"effect",
+		"event-bus",
+		"event-emitter",
+		"events",
+		"pubsub",
+		"react",
+		"typescript"
+	],
+	"homepage": "https://github.com/YLfjuk/rhenus/tree/main/packages/rhenus#readme",
+	"bugs": {
+		"url": "https://github.com/YLfjuk/rhenus/issues"
+	},
+	"license": "MIT",
+	"author": "YLfjuk (https://github.com/YLfjuk)",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/YLfjuk/rhenus.git",
+		"directory": "packages/rhenus"
+	},
+	"files": [
+		"dist",
+		"src"
+	],
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		".": {
+			"@rhenus/dev.src": "./src/index.ts",
+			"default": "./dist/index.js"
+		},
+		"./devtools": {
+			"@rhenus/dev.src": "./src/devtools.ts",
+			"default": "./dist/devtools.js"
+		},
+		"./effect": {
+			"@rhenus/dev.src": "./src/effect.ts",
+			"default": "./dist/effect.js"
+		},
+		"./react": {
+			"@rhenus/dev.src": "./src/react.tsx",
+			"default": "./dist/react.js"
+		},
+		"./tanstack-devtools": {
+			"@rhenus/dev.src": "./src/tanstack-devtools.ts",
+			"default": "./dist/tanstack-devtools.js"
+		},
+		"./package.json": "./package.json"
+	},
+	"publishConfig": {
+		"exports": {
+			".": "./dist/index.js",
+			"./devtools": "./dist/devtools.js",
+			"./effect": "./dist/effect.js",
+			"./react": "./dist/react.js",
+			"./tanstack-devtools": "./dist/tanstack-devtools.js",
+			"./package.json": "./package.json"
+		},
+		"access": "public"
+	},
+	"scripts": {
+		"build": "vp pack",
+		"typecheck": "tsc --noEmit",
+		"test": "vp test run"
+	},
+	"devDependencies": {
+		"@arethetypeswrong/core": "catalog:",
+		"@effect/vitest": "catalog:",
+		"@tanstack/devtools-event-client": "catalog:",
+		"@testing-library/react": "catalog:",
+		"@types/react": "catalog:",
+		"@types/react-dom": "catalog:",
+		"effect": "catalog:",
+		"happy-dom": "catalog:",
+		"publint": "catalog:",
+		"react": "catalog:",
+		"react-dom": "catalog:",
+		"typescript": "catalog:",
+		"vite-plus": "catalog:"
+	},
+	"peerDependencies": {
+		"@tanstack/devtools-event-client": "^0.5.2",
+		"effect": "^4.2.2",
+		"react": "^19.2.0"
+	},
+	"peerDependenciesMeta": {
+		"@tanstack/devtools-event-client": {
+			"optional": true
+		},
+		"effect": {
+			"optional": true
+		},
+		"react": {
+			"optional": true
+		}
+	},
+	"engines": {
+		"node": ">=22"
+	}
+}
