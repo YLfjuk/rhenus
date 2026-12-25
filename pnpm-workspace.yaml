@@ -4,20 +4,26 @@ packages:
 # Shared dependency versions. Reference them with "catalog:" in package.json.
 catalog:
     "@arethetypeswrong/core": 0.18.5
+    "@ark/attest": 0.59.12
     "@changesets/cli": 3.2.0
     "@effect/vitest": 4.2.2
     "@tanstack/devtools-event-client": 0.5.2
+    "@tanstack/oracles": 0.0.11
     "@testing-library/react": 16.3.3
     "@types/react": 19.3.4
     "@types/react-dom": 19.3.0
+    arktype: 3.0.11
     effect: 4.2.2
+    fast-check: 4.10.2
     happy-dom: 21.0.4
+    mitata: 1.0.34
     publint: 0.3.25
     react: 19.3.1
     react-dom: 19.3.1
     turbo: 2.11.17
     typescript: 7.1.2
     vite-plus: 1.11.1
+    vitest: 5.1.2
 
 overrides:
     vite@*: npm:@voidzero-dev/vite-plus-core@8.4.4001

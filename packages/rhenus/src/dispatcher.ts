@@ -1,3 +1,4 @@
+import { createListenerIndex } from "./listener-index.ts";
 import { DeliveryContext, Registration } from "./registration.ts";
 import type { Delivery, ListenerContext, Run } from "./registration.ts";
 import { createSubscription } from "./subscription.ts";
@@ -37,8 +38,6 @@ export type ReadResult = (result: unknown, context: ListenerContext) => unknown;
 type Settled = { readonly reply: unknown } | undefined;
 type Pending = Settled | Promise<Settled>;
 
-const nobody: readonly Registration[] = [];
-
 const isThenable = (value: unknown): value is PromiseLike<unknown> =>
 	typeof value === "object" &&
 	value !== null &&
@@ -54,45 +53,48 @@ const settle = (results: readonly Pending[]) =>
 const repliesOf = (results: readonly Settled[]) =>
 	results.flatMap((result) => (result ? [result.reply] : []));
 
-const rejectOnAbort = <T>(signal: AbortSignal, run: () => Promise<T>) =>
+const unlessAborted = <T>(signal: AbortSignal, work: Promise<T>) =>
 	new Promise<T>((resolve, reject) => {
+		// A listener may have aborted the signal while the event was being delivered.
+		signal.throwIfAborted();
 		const onAbort = () => reject(signal.reason);
 		signal.addEventListener("abort", onAbort, { once: true });
-		void run()
-			.then(resolve, reject)
-			.finally(() => signal.removeEventListener("abort", onAbort));
+		void work.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
 	});
+
+const subscriptionStopped = () => new DOMException("The subscription stopped", "AbortError");
+const busDisposed = () => new DOMException("The bus was disposed", "AbortError");
+
+const succeed = (registration: Registration, reply: unknown): Settled => {
+	if (registration.once) registration.unlink?.();
+
+	return registration.replies ? { reply } : undefined;
+};
+
+/**
+ * Rejecting with the reason of an aborted signal is how a listener reports that it was
+ * cancelled, so it is not a failure.
+ */
+const fail = (registration: Registration, delivery: Delivery, error: unknown): undefined => {
+	if (registration.once) registration.unlink?.();
+	const { emitSignal } = delivery;
+	if (emitSignal?.aborted && emitSignal.reason === error) return;
+	if (registration.wasStoppedWith(error)) return;
+	delivery.fail(error);
+};
 
 /** Delivers events without knowing their types. `createBus` adds the types. */
 export const createDispatcher = (onError: (error: unknown) => void, read?: ReadResult) => {
-	const byType = new Map<PropertyKey, Set<Registration>>();
-	const forAll = new Set<Registration>();
-	// Rebuilt lists replace cached ones, so an emit keeps the listeners it started with.
-	const ordered = new Map<PropertyKey, readonly Registration[]>();
+	const listeners = createListenerIndex();
 	let hooks: readonly RawHooks[] = [];
 	let nextId = 0;
 
-	const forgetOrder = (type: PropertyKey | undefined) => {
-		if (type === undefined) ordered.clear();
-		else ordered.delete(type);
-	};
-
 	const detach = (registration: Registration) => {
-		if (!registration.listening) return;
-
 		registration.listening = false;
-		forgetOrder(registration.type);
-		if (registration.type === undefined) {
-			forAll.delete(registration);
-			return;
-		}
-
-		const siblings = byType.get(registration.type);
-		siblings?.delete(registration);
-		if (siblings?.size === 0) byType.delete(registration.type);
+		listeners.remove(registration);
 	};
 
-	const stop = (registration: Registration, reason: unknown) => {
+	const stop = (registration: Registration, reason: () => unknown) => {
 		detach(registration);
 		registration.stop(reason);
 	};
@@ -106,39 +108,15 @@ export const createDispatcher = (onError: (error: unknown) => void, read?: ReadR
 		if (signal?.aborted) return createSubscription(() => {});
 
 		const registration = new Registration({ id: nextId++, type, run, replies, once });
-		if (type === undefined) {
-			forAll.add(registration);
-		} else {
-			const siblings = byType.get(type);
-			if (siblings) siblings.add(registration);
-			else byType.set(type, new Set([registration]));
-		}
-		forgetOrder(type);
+		listeners.add(registration);
 
 		if (signal) {
-			const onAbort = () => stop(registration, signal.reason);
+			const onAbort = () => stop(registration, () => signal.reason);
 			signal.addEventListener("abort", onAbort, { once: true });
 			registration.unlink = () => signal.removeEventListener("abort", onAbort);
 		}
 
-		return createSubscription(() =>
-			stop(registration, new DOMException("The subscription stopped", "AbortError")),
-		);
-	};
-
-	const listenersOf = (type: PropertyKey): readonly Registration[] => {
-		const cached = ordered.get(type);
-		if (cached) return cached;
-
-		const own = byType.get(type);
-		// Do not cache a type nobody listens to; emitted names may be unbounded.
-		if (!own) return forAll.size === 0 ? nobody : [...forAll];
-
-		const listeners =
-			forAll.size === 0 ? [...own] : [...own, ...forAll].toSorted((a, b) => a.id - b.id);
-		ordered.set(type, listeners);
-
-		return listeners;
+		return createSubscription(() => stop(registration, subscriptionStopped));
 	};
 
 	const deliver = (
@@ -147,25 +125,10 @@ export const createDispatcher = (onError: (error: unknown) => void, read?: ReadR
 		delivery: Delivery,
 		results: Pending[] | undefined,
 	) => {
-		for (const registration of listenersOf(type)) {
+		for (const registration of listeners.find(type)) {
 			if (delivery.emitSignal?.aborted) return;
 			if (!registration.listening) continue;
 			if (registration.once) detach(registration);
-
-			// Rejecting with the reason of an aborted signal is how a listener reports that it
-			// was cancelled, so it is not a failure.
-			const failed = (error: unknown): undefined => {
-				if (registration.once) registration.unlink?.();
-				const { emitSignal } = delivery;
-				if (emitSignal?.aborted && emitSignal.reason === error) return;
-				if (registration.wasStoppedWith(error)) return;
-				delivery.fail(error);
-			};
-			const settled = (reply: unknown): Settled => {
-				if (registration.once) registration.unlink?.();
-
-				return registration.replies ? { reply } : undefined;
-			};
 
 			try {
 				const context = new DeliveryContext(registration, delivery);
@@ -174,15 +137,15 @@ export const createDispatcher = (onError: (error: unknown) => void, read?: ReadR
 					context,
 				);
 				const result = read ? read(returned, context) : returned;
-				if (isThenable(result)) {
-					const pending = Promise.resolve(result).then(settled, failed);
-					results?.push(pending);
-				} else {
-					const done = settled(result);
-					results?.push(done);
-				}
+				const settled = isThenable(result)
+					? Promise.resolve(result).then(
+							(reply) => succeed(registration, reply),
+							(error: unknown) => fail(registration, delivery, error),
+						)
+					: succeed(registration, result);
+				results?.push(settled);
 			} catch (error) {
-				failed(error);
+				fail(registration, delivery, error);
 			}
 		}
 	};
@@ -207,7 +170,8 @@ export const createDispatcher = (onError: (error: unknown) => void, read?: ReadR
 		}
 
 		const active = hooks;
-		const start = performance.now();
+		const observed = active.some((hook) => hook.after);
+		const start = observed ? performance.now() : 0;
 		let current = payload;
 		for (const hook of active) {
 			runHook(() => {
@@ -216,18 +180,18 @@ export const createDispatcher = (onError: (error: unknown) => void, read?: ReadR
 			});
 		}
 
-		if (!active.some((hook) => hook.after)) {
+		if (!observed) {
 			deliver(type, current, delivery, results);
 			return;
 		}
 
 		const errors: unknown[] = [];
 		const own: Pending[] = [];
-		const fail = (error: unknown) => {
+		const collect = (error: unknown) => {
 			errors.push(error);
 			delivery.fail(error);
 		};
-		deliver(type, current, { ...delivery, fail }, own);
+		deliver(type, current, { ...delivery, fail: collect, awaited: true }, own);
 		results?.push(...own);
 
 		const finish = (settled: readonly Settled[]) => {
@@ -277,23 +241,23 @@ export const createDispatcher = (onError: (error: unknown) => void, read?: ReadR
 	): Promise<any[]> => {
 		signal?.throwIfAborted();
 
-		const run = async () => {
-			const errors: unknown[] = [];
-			const results: Pending[] = [];
-			const fail = (error: unknown) => errors.push(error);
-			dispatch(type, payload, { emitSignal: signal, fail, awaited: true }, results);
-			const settled = await settle(results);
-			if (errors.length > 0) {
-				throw new AggregateError(
-					errors,
-					`${errors.length} listener(s) of "${String(type)}" failed`,
-				);
-			}
+		const errors: unknown[] = [];
+		const results: Pending[] = [];
+		const collect = (error: unknown) => errors.push(error);
+		dispatch(type, payload, { emitSignal: signal, fail: collect, awaited: true }, results);
 
-			return repliesOf(settled);
-		};
+		const settled = allSettled(results)
+			? results
+			: await (signal ? unlessAborted(signal, settle(results)) : settle(results));
+		signal?.throwIfAborted();
+		if (errors.length > 0) {
+			throw new AggregateError(
+				errors,
+				`${errors.length} listener(s) of "${String(type)}" failed`,
+			);
+		}
 
-		return signal ? rejectOnAbort(signal, run) : run();
+		return repliesOf(settled);
 	};
 
 	const use = (hook: RawHooks): Subscription => {
@@ -307,9 +271,7 @@ export const createDispatcher = (onError: (error: unknown) => void, read?: ReadR
 	};
 
 	const stopAll = () => {
-		const reason = new DOMException("The bus was disposed", "AbortError");
-		const own = [...byType.values()].flatMap((registrations) => [...registrations]);
-		for (const registration of [...own, ...forAll]) stop(registration, reason);
+		for (const registration of listeners.all()) stop(registration, busDisposed);
 	};
 
 	return { listen, relay, emit, emitAsync, use, stopAll };

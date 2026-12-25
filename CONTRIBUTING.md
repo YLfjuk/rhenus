@@ -22,9 +22,18 @@ pnpm install
 pnpm run check
 ```
 
-`pnpm run check` runs the format check, lint, typecheck, build, and tests. Run it before you
+`pnpm run check` runs the format check, lint, typecheck, build, tests, and type benchmarks. Run it before you
 push. `pnpm run format` rewrites files to fix formatting. The `scripts` field of the root
 [package.json](package.json) lists the individual checks.
+
+Changes to the core or its types may also need these, from `packages/rhenus`:
+
+| Command                | Use it to                                                         |
+| ---------------------- | ----------------------------------------------------------------- |
+| `pnpm run bench`       | Time common paths. Compare two runs on the same machine.          |
+| `pnpm run bench:types` | Check type costs. Add `-u` to record new ones.                    |
+| `pnpm run test:gaps`   | Find faults in the core that `bus.oracle.test.ts` does not catch. |
+| `pnpm run test:model`  | Check every order of a few actions on the dispatcher.             |
 
 CI runs the same scripts on Ubuntu and Windows, and builds and tests on the minimum and
 newest supported Node.js lines.

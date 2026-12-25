@@ -35,7 +35,7 @@ export class Registration {
 	listening = true;
 	/** Removes this registration from the signal passed when it was added. */
 	unlink: (() => void) | undefined;
-	#stopped: { readonly reason: unknown } | undefined;
+	#stopReason: (() => unknown) | undefined;
 	#controller: AbortController | undefined;
 
 	constructor({ id, type, run, replies, once }: RegistrationOptions) {
@@ -49,22 +49,23 @@ export class Registration {
 	get stopSignal(): AbortSignal {
 		if (!this.#controller) {
 			this.#controller = new AbortController();
-			if (this.#stopped) this.#controller.abort(this.#stopped.reason);
+			if (this.#stopReason) this.#controller.abort(this.#stopReason());
 		}
 
 		return this.#controller.signal;
 	}
 
-	stop(reason: unknown): void {
-		if (this.#stopped) return;
+	/** Takes a function because most listeners never look at why they stopped. */
+	stop(reason: () => unknown): void {
+		if (this.#stopReason) return;
 
-		this.#stopped = { reason };
+		this.#stopReason = reason;
 		this.unlink?.();
-		this.#controller?.abort(reason);
+		this.#controller?.abort(reason());
 	}
 
 	wasStoppedWith(error: unknown): boolean {
-		return this.#stopped !== undefined && this.#stopped.reason === error;
+		return this.#stopReason !== undefined && this.stopSignal.reason === error;
 	}
 }
 

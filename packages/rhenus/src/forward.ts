@@ -1,8 +1,11 @@
-import type { Emitter, Listener } from "./bus.ts";
+import type { Emits, Hears } from "./bus.ts";
 import type { ListenOptions } from "./dispatcher.ts";
 import type { AnyEvent, Payload } from "./events.ts";
 import { createSubscription } from "./subscription.ts";
 import type { Subscription } from "./subscription.ts";
+
+/** Events that can receive everything the events in `A` send. */
+type Accepting<A> = { [K in keyof A]: (payload: Payload<A, K>) => unknown };
 
 type NamesAccepting<B, P> = {
 	[K in keyof B]: P extends Payload<B, K> ? K : never;
@@ -26,16 +29,16 @@ type UntypedRoute = PropertyKey | ((payload: unknown) => UntypedEvent | undefine
  * both, and failures and cancellation belong to the original emitter. Replies do not travel
  * back.
  */
-export function forward<A extends B, B>(from: Listener<A>, to: Emitter<B>): Subscription;
+export function forward<A, B extends Accepting<A>>(from: Hears<A>, to: Emits<B>): Subscription;
 export function forward<A, B>(
-	from: Listener<A>,
-	to: Emitter<B>,
-	routes: Routes<A, B>,
+	from: Hears<A>,
+	to: Emits<B>,
+	routes: NoInfer<Routes<A, B>>,
 	options?: Pick<ListenOptions, "signal">,
 ): Subscription;
 export function forward(
-	from: Listener<any>,
-	to: Emitter<any>,
+	from: Hears<any>,
+	to: Emits<any>,
 	routes?: object,
 	options?: Pick<ListenOptions, "signal">,
 ): Subscription {
