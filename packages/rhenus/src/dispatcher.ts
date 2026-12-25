@@ -55,6 +55,8 @@ const repliesOf = (results: readonly Settled[]) =>
 
 const unlessAborted = <T>(signal: AbortSignal, work: Promise<T>) =>
 	new Promise<T>((resolve, reject) => {
+		// A listener may have aborted the signal while the event was being delivered.
+		signal.throwIfAborted();
 		const onAbort = () => reject(signal.reason);
 		signal.addEventListener("abort", onAbort, { once: true });
 		void work.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));

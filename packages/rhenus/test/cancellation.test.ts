@@ -21,6 +21,20 @@ describe("cancelling an emit", () => {
 		expect(aborted).toHaveBeenCalledOnce();
 	});
 
+	it("rejects when a listener cancels it and another keeps running", async () => {
+		const bus = createBus<ToSystem>();
+		const controller = new AbortController();
+		bus.on("save", () => new Promise<number>(() => {}));
+		bus.on("save", () => {
+			controller.abort(new Error("cancelled"));
+			return 1;
+		});
+
+		const replies = bus.emitAsync("save", doc, { signal: controller.signal });
+
+		await expect(replies).rejects.toThrow("cancelled");
+	});
+
 	it("skips listeners that have not started", () => {
 		const bus = createBus<ToSystem>();
 		const controller = new AbortController();

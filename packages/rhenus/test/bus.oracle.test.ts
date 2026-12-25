@@ -731,6 +731,16 @@ oracleProperty({
 					...rest.slice(0, 10),
 				],
 			},
+			{
+				name: "a listener cancels an emit that another keeps running",
+				enters: ["cancelled during an emit", "cancelled while a listener keeps running"],
+				build: (rest) => [
+					listenerOn(0, "a", "wait-for-stop"),
+					listenerOn(0, "a", "cancel"),
+					emitA,
+					...rest.slice(0, 10),
+				],
+			},
 		],
 	},
 	model: predict,
