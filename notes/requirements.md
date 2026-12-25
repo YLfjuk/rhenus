@@ -51,7 +51,8 @@ These must need only small amounts of code from users:
 - An extension can change what an event's declared reply means, for listeners and for
   emitters, in types and at run time.
 - The core exposes only platform types, such as `AbortSignal`, `Promise`, and `Disposable`,
-  and has no dependencies.
+  and has no dependencies. It uses each one only when a feature needs it, so buses work in any
+  modern JavaScript runtime.
 
 ## Integrations
 
@@ -72,3 +73,6 @@ Each integration is a separate entry point with optional peer dependencies.
 
 - Emitting costs the same however many listeners other events have.
 - Synchronous events create no promises or signals, including through layers.
+- Adding and stopping a listener costs the same however many listeners a bus has.
+- The types of a call cost the same however many events a bus declares. Types that accept any
+  bus may grow in proportion to its events, but no faster.

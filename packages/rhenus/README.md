@@ -2,7 +2,7 @@
 
 A typed event bus. It splits into an emitting half and a listening half, connects to other
 buses in layers, and cancels work with `AbortSignal`. It has no dependencies and works in
-browsers and Node.js 22 or later.
+browsers, Node.js 22 or later, Bun, and Deno.
 
 ## Install
 

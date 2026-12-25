@@ -6,11 +6,11 @@ const isGroup = (value: unknown): value is object => typeof value === "object" &
  */
 export function combine<A extends object, B extends object>(first: A, second: B): A & B;
 export function combine(first: object, second: object): object {
-	const shared = Reflect.ownKeys(second).flatMap((key) => {
+	const both: Record<PropertyKey, unknown> = { ...first, ...second };
+	for (const key of Reflect.ownKeys(second)) {
 		const [ours, theirs]: unknown[] = [Reflect.get(first, key), Reflect.get(second, key)];
+		if (isGroup(ours) && isGroup(theirs)) both[key] = { ...ours, ...theirs };
+	}
 
-		return isGroup(ours) && isGroup(theirs) ? [[key, { ...ours, ...theirs }] as const] : [];
-	});
-
-	return { ...first, ...second, ...Object.fromEntries(shared) };
+	return both;
 }

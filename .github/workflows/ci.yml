@@ -36,6 +36,7 @@ jobs:
             - run: pnpm run lint
             - run: pnpm run typecheck
             - run: pnpm run test
+            - run: pnpm run bench:types
             - name: Check that checks left no changed or untracked files
               shell: bash
               run: |

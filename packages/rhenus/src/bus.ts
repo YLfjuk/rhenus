@@ -53,6 +53,13 @@ export type Listener<M> = {
 	) => Promise<Payload<M, K>>;
 };
 
+/**
+ * What `forward` needs of each half. Inferring events from these costs far less than from
+ * every member of a half.
+ */
+export type Emits<M> = Pick<Emitter<M>, "~emits" | "~relay">;
+export type Hears<M> = Pick<Listener<M>, "~hears" | "~listen">;
+
 /** Hooks run in the order they were added. One that throws is reported and skipped. */
 export type Hooks<M> = {
 	/** Runs before the listeners. Return an event to replace the payload. */

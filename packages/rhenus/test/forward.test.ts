@@ -19,7 +19,7 @@ const createManager = (onError?: (error: unknown) => void) => {
 		stored: (id) => (id ? { type: "save", payload: { ok: true } } : undefined),
 	});
 
-	return { core, stopInbound, consumer: { ...inbound.emitter, ...outbound.listener } };
+	return { core, inbound, stopInbound, consumer: { ...inbound.emitter, ...outbound.listener } };
 };
 
 describe("forward", () => {
@@ -73,6 +73,22 @@ describe("forward", () => {
 		expect(onError).toHaveBeenCalledExactlyOnceWith(failure);
 	});
 
+	it("runs after hooks once every layer settled, even for emit", async () => {
+		const { core, consumer, inbound } = createManager(() => {});
+		const errors: (readonly unknown[])[] = [];
+		inbound.use({ after: (_, outcome) => errors.push(outcome.errors) });
+		const failure = new Error("disk");
+		core.on("store", async () => {
+			await flush();
+			throw failure;
+		});
+
+		consumer.emit("save", doc);
+		expect(errors).toEqual([]);
+
+		await vi.waitFor(() => expect(errors).toEqual([[failure]]));
+	});
+
 	it("forwards everything when no routes are given", () => {
 		const from = createBus<ToUser>();
 		const to = createBus<ToUser>();
@@ -96,5 +112,15 @@ describe("forward", () => {
 		forward(core, outbound, { stored: () => ({ type: "save", payload: 1 }) });
 		// @ts-expect-error Without routes, the target must know every event.
 		forward(core, outbound);
+
+		const anyText = createBus<{ say: (text: string) => void }>();
+		const greeting = createBus<{ say: (text: "hi" | "bye") => void; wave: () => void }>();
+		// @ts-expect-error The target's listeners do not expect every text.
+		forward(anyText, greeting);
+		expectTypeOf(forward).toBeCallableWith(
+			greeting,
+			createBus<{ say: (text: string) => void; wave: () => void }>(),
+		);
+		forward(anyText, greeting, { say: () => ({ type: "say", payload: "hi" }) });
 	});
 });

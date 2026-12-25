@@ -66,22 +66,32 @@
 	"scripts": {
 		"build": "vp pack",
 		"typecheck": "tsc --noEmit",
-		"test": "vp test run"
+		"test": "vp test run",
+		"test:gaps": "oracle-gaps --package . --config vite.config.ts",
+		"test:model": "pnpm dlx tla@0.0.25 models/bus.tla.ts",
+		"bench": "node --expose-gc --conditions=@rhenus/dev.src bench/runtime.bench.ts",
+		"bench:types": "node --conditions=@rhenus/dev.src bench/types.bench.ts --checker tsgo --formatCmd \"vp fmt\""
 	},
 	"devDependencies": {
 		"@arethetypeswrong/core": "catalog:",
+		"@ark/attest": "catalog:",
 		"@effect/vitest": "catalog:",
 		"@tanstack/devtools-event-client": "catalog:",
+		"@tanstack/oracles": "catalog:",
 		"@testing-library/react": "catalog:",
 		"@types/react": "catalog:",
 		"@types/react-dom": "catalog:",
+		"arktype": "catalog:",
 		"effect": "catalog:",
+		"fast-check": "catalog:",
 		"happy-dom": "catalog:",
+		"mitata": "catalog:",
 		"publint": "catalog:",
 		"react": "catalog:",
 		"react-dom": "catalog:",
 		"typescript": "catalog:",
-		"vite-plus": "catalog:"
+		"vite-plus": "catalog:",
+		"vitest": "catalog:"
 	},
 	"peerDependencies": {
 		"@tanstack/devtools-event-client": "^0.5.2",
